@@ -5,6 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>A little New Year gift</title>
+<script>if(location.hash.length>1)document.documentElement.classList.add("opening-private-link");</script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 18%,#3b253c,#15101e 66%);color:#fff0dc;min-height:100svh;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif}
@@ -17,13 +18,16 @@ input,button{font:inherit;min-height:48px;width:100%;border-radius:9px}
 input{border:1px solid #cda675;background:#160f1c;color:inherit;padding:8px 10px}
 button{margin-top:12px;border:0;background:#f8d08e;color:#251727;font-weight:700;cursor:pointer}
 :focus-visible{outline:2px solid #f8d08e;outline-offset:4px}
+.opening-private-link #access,.opening-private-link #code-help{display:none}
+#loading{display:none;color:#f8d08e}.opening-private-link #loading{display:block}
 #status{min-height:1.4em;margin-top:12px;color:#ffcec6;font-size:.88rem}
 iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:#15101e}
 </style></head>
 <body><main id="gate">
 <p class="year" aria-hidden="true">2027</p>
 <h1>A little gift from Shreya</h1>
-<p>Enter the access code Shreya sent you to open your card.</p>
+<p id="code-help">Open the private link Shreya sent you, or enter your access code below.</p>
+<p id="loading" role="status">Opening your card…</p>
 <form id="access">
 <label for="code">Access code</label>
 <input id="code" type="text" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" required>
@@ -40,15 +44,14 @@ function decode(value) {
   const input = value.replace(/-/g, '+').replace(/_/g, '/');
   return Uint8Array.from(atob(input), (letter) => letter.charCodeAt(0));
 }
-get('access').addEventListener('submit', async (event) => {
-  event.preventDefault();
+async function openGift(code) {
   const button = get('open');
   if (button.disabled) return;
   button.disabled = true;
   const status = get('status');
   status.textContent = '';
   try {
-    const secret = decode(get('code').value.trim());
+    const secret = decode(code.trim());
     if (secret.length !== 16) throw new Error('Invalid code');
     const digest = await crypto.subtle.digest('SHA-256', secret);
     const route = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -68,12 +71,21 @@ get('access').addEventListener('submit', async (event) => {
     get('code').value = '';
     document.body.append(frame);
     get('gate').remove();
+    if (location.hash.length > 1) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    }
     frame.focus();
   } catch {
+    document.documentElement.classList.remove('opening-private-link');
     status.textContent = 'That access code didn’t open this card. Check the code Shreya sent you and try again.';
     get('code').focus();
     button.disabled = false;
   }
+}
+get('access').addEventListener('submit', (event) => {
+  event.preventDefault();
+  return openGift(get('code').value);
 });
+if (location.hash.length > 1) openGift(location.hash.slice(1));
 </script>
 </body></html>
