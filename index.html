@@ -1,1 +1,79 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Happy New Year 2027</title></head><body><main><h1>Happy New Year 2027</h1><p>Open the card link in Shreya’s email and use the access code she sent you privately.</p></main></body></html>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A little New Year gift</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 18%,#3b253c,#15101e 66%);color:#fff0dc;min-height:100svh;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif}
+main{width:min(93vw,540px);padding:clamp(28px,6vw,55px);border:1px solid #d8ad735c;border-radius:20px;text-align:center;background:#21172a;box-shadow:0 24px 85px #0006}
+p{margin:0 0 14px}
+.year{color:#f8d08e;font:clamp(58px,15vw,104px)/.9 Georgia,serif;letter-spacing:-.075em;margin:0 0 16px}
+h1{font:normal clamp(31px,7vw,42px)/1.08 Georgia,serif;margin:0 0 16px}
+label{display:block;font-size:.88rem;text-align:left;margin-top:15px}
+input,button{font:inherit;min-height:48px;width:100%;border-radius:9px}
+input{border:1px solid #cda675;background:#160f1c;color:inherit;padding:8px 10px}
+button{margin-top:12px;border:0;background:#f8d08e;color:#251727;font-weight:700;cursor:pointer}
+:focus-visible{outline:2px solid #f8d08e;outline-offset:4px}
+#status{min-height:1.4em;margin-top:12px;color:#ffcec6;font-size:.88rem}
+iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:#15101e}
+</style></head>
+<body><main id="gate">
+<p class="year" aria-hidden="true">2027</p>
+<h1>A little gift from Shreya</h1>
+<p>Enter the access code Shreya sent you to open your card.</p>
+<form id="access">
+<label for="code">Access code</label>
+<input id="code" type="text" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+<button id="open" type="submit">Open my gift</button>
+<p id="status" role="status"></p>
+</form></main>
+<script id="card-routes" type="application/json">{"87df3a97eb48113f2bf6e999459c8d84649ea02451b81a4905d699f700c136c1":"card-01.html","a1549c1fa37767ab6f2c9069fad409d637074ba87f92adc12c74e42d5937d04a":"card-02.html","2300876a29dcb28227a2f525ab06c9dc5e33f0e67f25dca060eb9cf1b8217d3e":"card-03.html","a409fcf2387f83ac8513005c6b71fec48cc95225edab1ff71d7b1c9ae160e3ce":"card-04.html","12f907ba808cf1f769e9b6b0df13656691ed9ed3de8600fce24f4857f86781f8":"card-05.html","ffe33c7615de64d9c017e8a51a710a8446002274fe6ea12b3e73c39d6cb35f38":"card-06.html","3c4c61f09eddab4b12f4bb1f62d524eb17edeaf6dfc9ac24e0e7a56769e10cea":"card-07.html","40c7fe997bbed52b7dabaae839b3653626bf394d62ced911c7a1c839c82e5b18":"card-08.html","adf6c8a521c6b308ab477a31122d4d7db2e4fe99aeb4f444c368ed5e980e73a0":"card-09.html","b20b5271e790b578f6651bb0bfe09c4548cc0e5bb146bfa15382a95eb9754f40":"card-10.html","30cec7239b0967690383fbe4abf9410259197c0033f50e57f01982ebf4faf2c5":"card-11.html","3463a664e29948753860f9424b77b940f787ff0fe8fb4d6f608f0f1e0722e537":"card-12.html"}</script>
+<script>
+'use strict';
+const get = (id) => document.getElementById(id);
+const routes = JSON.parse(get('card-routes').textContent);
+function decode(value) {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Invalid code');
+  const input = value.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(input), (letter) => letter.charCodeAt(0));
+}
+get('access').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = get('open');
+  if (button.disabled) return;
+  button.disabled = true;
+  const status = get('status');
+  status.textContent = '';
+  try {
+    const secret = decode(get('code').value.trim());
+    if (secret.length !== 16) throw new Error('Invalid code');
+    const digest = await crypto.subtle.digest('SHA-256', secret);
+    const route = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const filename = routes[route];
+    if (!filename) throw new Error('Unknown code');
+    const response = await fetch(filename, { credentials: 'same-origin' });
+    if (!response.ok) throw new Error('Card file unavailable');
+    const encrypted = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const packet = JSON.parse(encrypted.getElementById('gift-payload').textContent);
+    const key = await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['decrypt']);
+    const open = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: decode(packet.iv) }, key, decode(packet.data),
+    );
+    const frame = document.createElement('iframe');
+    frame.title = 'Your New Year card';
+    frame.srcdoc = new TextDecoder().decode(open);
+    get('code').value = '';
+    document.body.append(frame);
+    get('gate').remove();
+    frame.focus();
+  } catch {
+    status.textContent = 'That access code didn’t open this card. Check the code Shreya sent you and try again.';
+    get('code').focus();
+    button.disabled = false;
+  }
+});
+</script>
+</body></html>
